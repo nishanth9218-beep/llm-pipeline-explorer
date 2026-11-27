@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM Pipeline Explorer</title>
+  <script src="https://cdn.plot.ly/plotly-4.3.0.min.js" charset="utf-8"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 28px 16px 48px;
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    .page-header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .page-header h1 {
+      margin: 0;
+      font-size: 2rem;
+      color: #0f172a;
+    }
+
+    .page-header p {
+      margin: 6px 0 0;
+      color: #475569;
+      font-size: 0.98rem;
+    }
+
+    .card {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px 22px;
+      margin-bottom: 22px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.3rem;
+      color: #1e293b;
+      border-bottom: 1px solid #f1f5f9;
+      padding-bottom: 8px;
+    }
+
+    .field-group {
+      margin-bottom: 14px;
+    }
+
+    label.field-label {
+      display: block;
+      font-weight: 600;
+      font-size: 0.94rem;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+
+    textarea,
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.92rem;
+      color: #0f172a;
+      background-color: #ffffff;
+      resize: vertical;
+    }
+
+    textarea:focus,
+    input[type="text"]:focus {
+      outline: 2px solid #bfdbfe;
+      border-color: #2563eb;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    button {
+      padding: 9px 16px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: #ffffff;
+      background-color: #2563eb;
+      border: 1px solid #1d4ed8;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #1d4ed8;
+    }
+
+    .vocab-status {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #1e293b;
+      margin-bottom: 8px;
+    }
+
+    .vocab-slider-box {
+      display: none;
+      margin-bottom: 10px;
+      padding: 10px 13px;
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+    }
+
+    .vocab-slider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #1e293b;
+      margin-bottom: 6px;
+    }
+
+    .vocab-slider-box input[type="range"] {
+      width: 100%;
+      accent-color: #2563eb;
+      cursor: pointer;
+    }
+
+    .vocab-table-wrap {
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      margin-bottom: 18px;
+      background-color: #ffffff;
+    }
+
+    table.vocab-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    table.vocab-table th,
+    table.vocab-table td {
+      padding: 8px 12px;
+      text-align: left;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    table.vocab-table th {
+      position: sticky;
+      top: 0;
+      background-color: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+    }
+
+    table.vocab-table td.mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .empty-note {
+      padding: 14px;
+      color: #64748b;
+      font-size: 0.9rem;
+    }
+
+    .token-output-area {
+      margin-top: 16px;
+    }
+
+    .token-chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      background-color: #f8fafc;
+      min-height: 62px;
+    }
+
+    .token-chip {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .token-chip.unknown-piece {
+      border-style: dashed;
+    }
+
+    .token-word {
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .token-id {
+      font-size: 0.76rem;
+      opacity: 0.85;
+    }
+
+    .token-note {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background-color: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .token-stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .token-stat-box {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 8px 14px;
+      min-width: 150px;
+    }
+
+    .token-stat-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .token-stat-label {
+      font-size: 0.82rem;
+      color: #475569;
+    }
+
+    .radio-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-bottom: 14px;
+    }
+
+    .radio-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: #1e293b;
+      cursor: pointer;
+    }
+
+    .chart-area {
+      height: 520px;
+      width: 100%;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background-color: #ffffff;
+      overflow: hidden;
+    }
+
+    .chart-message {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      color: #64748b;
+      background-color: #f8fafc;
+      font-size: 0.96rem;
+    }
+
+    .chart-message.error {
+      color: #b91c1c;
+      background-color: #fef2f2;
+      font-weight: 600;
+    }
+
+    .embed-status-box {
+      display: none;
+      margin-bottom: 12px;
+      padding: 10px 13px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      border: 1px solid #bfdbfe;
+      background-color: #eff6ff;
+      color: #1e3a8a;
+    }
+
+    .embed-status-box.warning {
+      border-color: #fde68a;
+      background-color: #fffbeb;
+      color: #92400e;
+      font-weight: 600;
+    }
+
+    .progress-track {
+      margin-top: 7px;
+      height: 8px;
+      width: 100%;
+      background-color: #dbeafe;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: #2563eb;
+      transition: width 0.15s ease;
+    }
+
+    .pairs-section {
+      display: none;
+      margin-top: 18px;
+    }
+
+    .pairs-section h3 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+      color: #1e293b;
+    }
+
+    .pairs-table-wrap {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow-x: auto;
+      background-color: #ffffff;
+    }
+
+    table.pairs-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    table.pairs-table th,
+    table.pairs-table td {
+      padding: 9px 12px;
+      text-align: left;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    table.pairs-table th {
+      background-color: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+    }
+
+    table.pairs-table td.score-cell {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      color: #1d4ed8;
+    }
+
+    .try-word-section {
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .try-word-section h3 {
+      margin: 0 0 10px;
+      font-size: 1.05rem;
+      color: #1e293b;
+    }
+
+    .try-results-box {
+      display: none;
+      margin-top: 14px;
+      padding: 14px;
+      border: 1px solid #fed7aa;
+      background-color: #fffaf5;
+      border-radius: 10px;
+    }
+
+    .try-results-box h4 {
+      margin: 12px 0 6px;
+      font-size: 0.94rem;
+      color: #1e293b;
+    }
+
+    .try-results-box h4:first-child {
+      margin-top: 0;
+    }
+
+    .vector-preview {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88rem;
+      padding: 8px 11px;
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      color: #0f172a;
+      word-break: break-word;
+    }
+
+    .closest-list {
+      margin: 6px 0 0;
+      padding-left: 20px;
+      font-size: 0.92rem;
+    }
+
+    .closest-list li {
+      margin-bottom: 4px;
+    }
+
+    .closest-score {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      color: #c2410c;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="page-header">
+      <h1>LLM Pipeline Explorer</h1>
+      <p>Learn how text becomes token IDs and 3D embeddings step by step.</p>
+    </header>
+
+    <!-- Part 1: Tokenizer -->
+    <section class="card">
+      <h2>Part 1: Tokenizer</h2>
+
+      <div class="field-group">
+        <label class="field-label" for="trainingSentences">Training sentences</label>
+        <textarea id="trainingSentences" rows="6">The cat sat on the mat.
+The dog sat on the rug.
+A big cat chased the little mouse.
+The sun is bright today!
+Do you like apples, oranges, or bananas?
+I can't wait to learn how words work.</textarea>
+      </div>
+
+      <div class="btn-row">
+        <button id="buildVocabBtn" type="button">Build vocabulary</button>
+      </div>
+
+      <div id="vocabSizeDisplay" class="vocab-status">Vocabulary size: not built yet</div>
+      <div id="vocabSliderBox" class="vocab-slider-box">
+        <div class="vocab-slider-top">
+          <label for="vocabKeepSlider">Words kept: <span id="vocabKeepText">0 of 0</span></label>
+        </div>
+        <input id="vocabKeepSlider" type="range" min="1" max="1" value="1" />
+      </div>
+      <div id="vocabTableContainer" class="vocab-table-wrap">
+        <div class="empty-note">Click "Build vocabulary" to create the ID | token | count table.</div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="encodeSentence">Encode a sentence</label>
+        <input id="encodeSentence" type="text" value="The cat chased a purple mouse." />
+      </div>
+
+      <div class="btn-row" style="margin-bottom: 0;">
+        <button id="tokenizeBtn" type="button">Tokenize</button>
+      </div>
+
+      <div id="tokenOutputArea" class="token-output-area" style="display: none;">
+        <div id="tokenChipsContainer" class="token-chips-wrap"></div>
+        <div id="tokenUnknownNote" class="token-note" style="display: none;"></div>
+        <div id="tokenStatsContainer" class="token-stats-row"></div>
+      </div>
+    </section>
+
+    <!-- Part 2: Embeddings in 3D -->
+    <section class="card">
+      <h2>Part 2: Embeddings in 3D</h2>
+
+      <div class="field-group">
+        <label class="field-label" for="embedSentences">Sentences (one per line)</label>
+        <textarea id="embedSentences" rows="8">The cat sat on the mat.
+A kitten rested on the rug.
+The bat sat on the mat.
+I love programming in Python.
+Coding in Python is my passion.
+Pythons are large snakes.
+The stock market crashed today.
+Share prices fell sharply.</textarea>
+      </div>
+
+      <div class="radio-group" role="radiogroup" aria-label="Embedding method">
+        <label class="radio-option">
+          <input type="radio" name="embedMode" value="spelling" checked />
+          Spelling-based
+        </label>
+        <label class="radio-option">
+          <input type="radio" name="embedMode" value="meaning" />
+          Meaning-based
+        </label>
+      </div>
+
+      <div class="btn-row">
+        <button id="embedPlotBtn" type="button">Embed and plot</button>
+      </div>
+
+      <div id="embedStatusBox" class="embed-status-box">
+        <div id="embedStatusText"></div>
+        <div id="embedProgressTrack" class="progress-track" style="display: none;">
+          <div id="embedProgressFill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div id="chartArea" class="chart-area"></div>
+
+      <div id="closestPairsSection" class="pairs-section">
+        <h3>Closest pairs</h3>
+        <div id="closestPairsContainer" class="pairs-table-wrap"></div>
+      </div>
+
+      <div class="try-word-section">
+        <h3>Try your own word</h3>
+        <div class="field-group">
+          <label class="field-label" for="tryWordInput">Try your own word or sentence</label>
+          <input id="tryWordInput" type="text" placeholder="Type a word or sentence (e.g. A puppy slept on the couch.)" />
+        </div>
+        <div class="btn-row" style="margin-bottom: 0;">
+          <button id="tryWordBtn" type="button">Tokenize, embed &amp; add to plot</button>
+        </div>
+        <div id="tryWordResults" class="try-results-box">
+          <h4>1. Token chips</h4>
+          <div id="tryWordChips" class="token-chips-wrap"></div>
+          <div id="tryWordUnknownNote" class="token-note" style="display: none;"></div>
+          <h4 id="tryVectorTitle">2. First 8 numbers of its vector</h4>
+          <div id="tryVectorPreview" class="vector-preview"></div>
+          <h4>3. Closest 3 sentences (highlighted as the big orange dot above)</h4>
+          <ol id="tryClosestList" class="closest-list"></ol>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // WHAT THIS DOES: Finds and stores references to the HTML elements we need from the page.
+    const trainingSentencesBox = document.getElementById("trainingSentences");
+    const buildVocabBtn = document.getElementById("buildVocabBtn");
+    const vocabSizeDisplay = document.getElementById("vocabSizeDisplay");
+    const vocabSliderBox = document.getElementById("vocabSliderBox");
+    const vocabKeepSlider = document.getElementById("vocabKeepSlider");
+    const vocabKeepText = document.getElementById("vocabKeepText");
+    const vocabTableContainer = document.getElementById("vocabTableContainer");
+    const encodeSentenceBox = document.getElementById("encodeSentence");
+    const tokenizeBtn = document.getElementById("tokenizeBtn");
+    const tokenOutputArea = document.getElementById("tokenOutputArea");
+    const tokenChipsContainer = document.getElementById("tokenChipsContainer");
+    const tokenUnknownNote = document.getElementById("tokenUnknownNote");
+    const tokenStatsContainer = document.getElementById("tokenStatsContainer");
+    const embedSentencesBox = document.getElementById("embedSentences");
+    const embedPlotBtn = document.getElementById("embedPlotBtn");
+    const embedStatusBox = document.getElementById("embedStatusBox");
+    const embedStatusText = document.getElementById("embedStatusText");
+    const embedProgressTrack = document.getElementById("embedProgressTrack");
+    const embedProgressFill = document.getElementById("embedProgressFill");
+    const chartArea = document.getElementById("chartArea");
+    const closestPairsSection = document.getElementById("closestPairsSection");
+    const closestPairsContainer = document.getElementById("closestPairsContainer");
+    const tryWordInput = document.getElementById("tryWordInput");
+    const tryWordBtn = document.getElementById("tryWordBtn");
+    const tryWordResults = document.getElementById("tryWordResults");
+    const tryWordChips = document.getElementById("tryWordChips");
+    const tryWordUnknownNote = document.getElementById("tryWordUnknownNote");
+    const tryVectorTitle = document.getElementById("tryVectorTitle");
+    const tryVectorPreview = document.getElementById("tryVectorPreview");
+    const tryClosestList = document.getElementById("tryClosestList");
+
+    // WHAT THIS DOES: Stores the full and slider-trimmed vocabularies, UI flags, and cached meaning-based AI model.
+    let fullVocabulary = [];
+    let vocabulary = [];
+    let hasTokenizedSentence = false;
+    let lastTriedSentence = "";
+    let meaningExtractor = null;
+
+    // WHAT THIS DOES: Safely converts special text characters so they display properly inside an HTML table.
+    function escapeHtml(text) {
+      return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // WHAT THIS DOES: Cleans text into lowercase words with spaces around punctuation (. , ! ? ').
+    function splitTextIntoWords(rawText) {
+      // Step 1: Make all text lowercase.
+      const lowerText = rawText.toLowerCase();
+
+      // Step 2: Put spaces around . , ! ? ' so each becomes its own token.
+      const spacedText = lowerText.replace(/([.,!?'])/g, " $1 ");
+
+      // Step 3: Split the text into words on spaces.
+      const cleanedText = spacedText.replace(/\s+/g, " ").trim();
+      return cleanedText === "" ? [] : cleanedText.split(" ");
+    }
+
+    // WHAT THIS DOES: Runs Steps 1 to 5 to turn the training sentences into a sorted vocabulary list with IDs.
+    function buildVocabularyFromText(rawText) {
+      const words = splitTextIntoWords(rawText);
+
+      // Step 4: Count how many times each word appears; sort most frequent first.
+      const wordCounts = Object.create(null);
+      for (let i = 0; i < words.length; i++) {
+        const word = words[i];
+        if (wordCounts[word] === undefined) {
+          wordCounts[word] = 1;
+        } else {
+          wordCounts[word] += 1;
+        }
+      }
+
+      const sortedWords = Object.keys(wordCounts).sort(function (a, b) {
+        if (wordCounts[b] !== wordCounts[a]) {
+          return wordCounts[b] - wordCounts[a];
+        }
+        return a.localeCompare(b);
+      });
+
+      // Step 5: Give IDs: 0 = [UNK] (unknown), then 1, 2, 3... for each word.
+      const vocabList = [
+        { id: 0, token: "[UNK]", count: 0 }
+      ];
+
+      for (let i = 0; i < sortedWords.length; i++) {
+        const word = sortedWords[i];
+        vocabList.push({
+          id: i + 1,
+          token: word,
+          count: wordCounts[word]
+        });
+      }
+
+      return vocabList;
+    }
+
+    // WHAT THIS DOES: Displays the vocabulary size and draws the scrollable ID | token | count table on the page.
+    function showVocabularyTable(vocabList) {
+      vocabSizeDisplay.textContent = "Vocabulary size: " + vocabList.length + " tokens";
+
+      let tableHtml = '<table class="vocab-table">';
+      tableHtml += "<thead><tr><th>ID</th><th>token</th><th>count</th></tr></thead>";
+      tableHtml += "<tbody>";
+
+      for (let i = 0; i < vocabList.length; i++) {
+        const item = vocabList[i];
+        tableHtml += "<tr>";
+        tableHtml += '<td class="mono">' + item.id + "</td>";
+        tableHtml += '<td class="mono">' + escapeHtml(item.token) + "</td>";
+        tableHtml += '<td class="mono">' + item.count + "</td>";
+        tableHtml += "</tr>";
+      }
+
+      tableHtml += "</tbody></table>";
+      vocabTableContainer.innerHTML = tableHtml;
+    }
+
+    // WHAT THIS DOES: Picks a consistent colour from a token's ID number so the same word always has the same colour.
+    function getChipColorsFromId(tokenId) {
+      const hue = Math.round((tokenId * 137.5) % 360);
+      return {
+        background: "hsl(" + hue + ", 75%, 92%)",
+        border: "hsl(" + hue + ", 60%, 72%)",
+        text: "hsl(" + hue + ", 55%, 24%)"
+      };
+    }
+
+    // WHAT THIS DOES: Looks up each word in the vocabulary, or breaks unknown words into single letters with "##" in front.
+    function tokenizeSentence(sentenceText, vocabList) {
+      const words = splitTextIntoWords(sentenceText);
+
+      // Turn the vocabulary list into a quick word -> ID lookup object.
+      const wordToId = Object.create(null);
+      for (let i = 0; i < vocabList.length; i++) {
+        wordToId[vocabList[i].token] = vocabList[i].id;
+      }
+
+      const tokens = [];
+      let hasUnknownWord = false;
+
+      for (let i = 0; i < words.length; i++) {
+        const word = words[i];
+        if (wordToId[word] !== undefined) {
+          tokens.push({
+            text: word,
+            id: wordToId[word],
+            isUnknownPiece: false
+          });
+        } else {
+          // Unknown word: split into single letters (first letter normal, the rest with "##").
+          hasUnknownWord = true;
+          for (let j = 0; j < word.length; j++) {
+            const piece = j === 0 ? word[j] : "##" + word[j];
+            const pieceId = wordToId[piece] !== undefined ? wordToId[piece] : 0;
+            tokens.push({
+              text: piece,
+              id: pieceId,
+              isUnknownPiece: true
+            });
+          }
+        }
+      }
+
+      return { tokens: tokens, hasUnknownWord: hasUnknownWord };
+    }
+
+    // WHAT THIS DOES: Draws coloured token chips and the unknown-word note inside any container on the page.
+    function renderTokenChips(chipsContainer, noteElement, result) {
+      if (result.tokens.length === 0) {
+        chipsContainer.innerHTML = '<div class="empty-note" style="padding:4px;">Type a sentence above to tokenize it.</div>';
+      } else {
+        let chipsHtml = "";
+        for (let i = 0; i < result.tokens.length; i++) {
+          const tok = result.tokens[i];
+          const colors = getChipColorsFromId(tok.id);
+          const extraClass = tok.isUnknownPiece ? " unknown-piece" : "";
+          chipsHtml += '<div class="token-chip' + extraClass + '" style="background-color:' + colors.background + "; border-color:" + colors.border + "; color:" + colors.text + ';">';
+          chipsHtml += '<span class="token-word">' + escapeHtml(tok.text) + "</span>";
+          chipsHtml += '<span class="token-id">ID: ' + tok.id + "</span>";
+          chipsHtml += "</div>";
+        }
+        chipsContainer.innerHTML = chipsHtml;
+      }
+
+      if (result.hasUnknownWord) {
+        noteElement.style.display = "block";
+        noteElement.textContent = "Note: unknown words are broken into smaller pieces.";
+      } else {
+        noteElement.style.display = "none";
+      }
+    }
+
+    // WHAT THIS DOES: Draws the Part 1 token chips, unknown-word note, and character/token stats on the page.
+    function showTokenizedSentence(rawSentence, result) {
+      tokenOutputArea.style.display = "block";
+      renderTokenChips(tokenChipsContainer, tokenUnknownNote, result);
+
+      const charCount = rawSentence.length;
+      const tokenCount = result.tokens.length;
+      const charsPerToken = tokenCount > 0 ? (charCount / tokenCount).toFixed(2) : "0.00";
+
+      tokenStatsContainer.innerHTML =
+        '<div class="token-stat-box"><div class="token-stat-value">' + charCount + '</div><div class="token-stat-label">Number of characters</div></div>' +
+        '<div class="token-stat-box"><div class="token-stat-value">' + tokenCount + '</div><div class="token-stat-label">Number of tokens</div></div>' +
+        '<div class="token-stat-box"><div class="token-stat-value">' + charsPerToken + '</div><div class="token-stat-label">Characters per token</div></div>';
+    }
+
+    // WHAT THIS DOES: Tokenizes the Part 1 sentence with the active vocabulary and marks that a sentence has been tokenized.
+    function tokenizeAndShowPart1() {
+      const sentence = encodeSentenceBox.value;
+      const result = tokenizeSentence(sentence, vocabulary);
+      showTokenizedSentence(sentence, result);
+      hasTokenizedSentence = true;
+    }
+
+    // WHAT THIS DOES: Trims the vocabulary to the top N most frequent words, updates the table, and re-tokenizes live if needed.
+    function applyVocabularyLimit(keptCount) {
+      const totalWords = Math.max(0, fullVocabulary.length - 1);
+      const clampedCount = Math.max(0, Math.min(totalWords, keptCount));
+
+      vocabKeepText.textContent = clampedCount + " of " + totalWords;
+      vocabulary = fullVocabulary.slice(0, 1 + clampedCount);
+      showVocabularyTable(vocabulary);
+
+      if (hasTokenizedSentence) {
+        tokenizeAndShowPart1();
+      }
+      if (lastTriedSentence !== "") {
+        const triedResult = tokenizeSentence(lastTriedSentence, vocabulary);
+        renderTokenChips(tryWordChips, tryWordUnknownNote, triedResult);
+      }
+    }
+
+    // WHAT THIS DOES: Builds the full vocabulary from training text and sets up the "Words kept" slider.
+    function buildAndShowFullVocabulary() {
+      fullVocabulary = buildVocabularyFromText(trainingSentencesBox.value);
+      const totalWords = Math.max(0, fullVocabulary.length - 1);
+
+      vocabSliderBox.style.display = "block";
+      vocabKeepSlider.min = totalWords > 0 ? "1" : "0";
+      vocabKeepSlider.max = String(totalWords);
+      vocabKeepSlider.value = String(totalWords);
+
+      applyVocabularyLimit(totalWords);
+    }
+
+    // WHAT THIS DOES: Makes sure a vocabulary exists before tokenizing (builds it automatically if needed).
+    function ensureVocabularyReady() {
+      if (fullVocabulary.length === 0) {
+        buildAndShowFullVocabulary();
+      }
+    }
+
+    // WHAT THIS DOES: Connects the "Build vocabulary" button, the vocabulary size slider, and the "Tokenize" button.
+    buildVocabBtn.addEventListener("click", function () {
+      buildAndShowFullVocabulary();
+    });
+
+    vocabKeepSlider.addEventListener("input", function () {
+      applyVocabularyLimit(Number(vocabKeepSlider.value));
+    });
+
+    tokenizeBtn.addEventListener("click", function () {
+      ensureVocabularyReady();
+      tokenizeAndShowPart1();
+    });
+
+    // WHAT THIS DOES: Turns one sentence into a 64-number spelling vector by hashing every 3-letter group and scaling its length to 1.
+    function makeSpellingVector(sentence) {
+      const counts = new Array(64).fill(0);
+      const lower = sentence.toLowerCase().trim();
+
+      if (lower.length < 3) {
+        let shortHash = 0;
+        for (let i = 0; i < lower.length; i++) {
+          shortHash = (shortHash * 31 + lower.charCodeAt(i)) % 64;
+        }
+        counts[shortHash] = 1;
+        return counts;
+      }
+
+      // Take every group of 3 characters in a row and add 1 to its hashed bucket.
+      for (let i = 0; i <= lower.length - 3; i++) {
+        const group = lower.slice(i, i + 3);
+        let hash = 0;
+        for (let j = 0; j < 3; j++) {
+          hash = (hash * 31 + group.charCodeAt(j)) % 64;
+        }
+        counts[hash] += 1;
+      }
+
+      // Scale the 64 numbers so the vector's total length equals 1.
+      let sumSquares = 0;
+      for (let i = 0; i < 64; i++) {
+        sumSquares += counts[i] * counts[i];
+      }
+      const length = Math.sqrt(sumSquares);
+      if (length > 0) {
+        for (let i = 0; i < 64; i++) {
+          counts[i] = counts[i] / length;
+        }
+      }
+
+      return counts;
+    }
+
+    // WHAT THIS DOES: Multiplies two same-length lists of numbers together (used by our 3D reducer below).
+    function dotProduct(listA, listB) {
+      let total = 0;
+      for (let i = 0; i < listA.length; i++) {
+        total += listA[i] * listB[i];
+      }
+      return total;
+    }
+
+    // WHAT THIS DOES: Finds the single direction where a list of vectors spreads out the most (one step of plain-JS PCA).
+    function findMainDirection(matrix, dims) {
+      let direction = new Array(dims);
+      for (let d = 0; d < dims; d++) {
+        direction[d] = Math.sin(d * 1.7 + 0.5);
+      }
+
+      // Scale starting direction to length 1.
+      let startNorm = Math.sqrt(dotProduct(direction, direction));
+      for (let d = 0; d < dims; d++) {
+        direction[d] /= startNorm;
+      }
+
+      // Repeat 30 times so the direction settles on the strongest pattern.
+      for (let step = 0; step < 30; step++) {
+        const nextDir = new Array(dims).fill(0);
+        for (let row = 0; row < matrix.length; row++) {
+          const score = dotProduct(matrix[row], direction);
+          for (let d = 0; d < dims; d++) {
+            nextDir[d] += score * matrix[row][d];
+          }
+        }
+        const norm = Math.sqrt(dotProduct(nextDir, nextDir));
+        if (norm < 1e-9) {
+          return new Array(dims).fill(0);
+        }
+        for (let d = 0; d < dims; d++) {
+          direction[d] = nextDir[d] / norm;
+        }
+      }
+
+      return direction;
+    }
+
+    // WHAT THIS DOES: Shrinks each 64-number vector down to 3 numbers (x, y, z) using plain JavaScript PCA (no extra library).
+    function reduceTo3D(vectors) {
+      const count = vectors.length;
+      const dims = vectors[0].length;
+
+      // Step 1: Center every column around its average value.
+      const mean = new Array(dims).fill(0);
+      for (let i = 0; i < count; i++) {
+        for (let d = 0; d < dims; d++) {
+          mean[d] += vectors[i][d] / count;
+        }
+      }
+
+      const working = [];
+      for (let i = 0; i < count; i++) {
+        const row = new Array(dims);
+        for (let d = 0; d < dims; d++) {
+          row[d] = vectors[i][d] - mean[d];
+        }
+        working.push(row);
+      }
+
+      // Step 2: Find 3 main directions one by one, and remove each from the data before finding the next.
+      const coords = [];
+      for (let i = 0; i < count; i++) {
+        coords.push([0, 0, 0]);
+      }
+
+      for (let axis = 0; axis < 3; axis++) {
+        const dir = findMainDirection(working, dims);
+        for (let i = 0; i < count; i++) {
+          const val = dotProduct(working[i], dir);
+          coords[i][axis] = val;
+          for (let d = 0; d < dims; d++) {
+            working[i][d] -= val * dir[d];
+          }
+        }
+      }
+
+      return coords.map(function (c) {
+        return { x: c[0], y: c[1], z: c[2] };
+      });
+    }
+
+    // WHAT THIS DOES: Creates a short readable label to sit beside each dot on the 3D chart.
+    function makeShortLabel(sentence, index) {
+      const clean = sentence.trim();
+      const shortText = clean.length > 22 ? clean.slice(0, 22) + "..." : clean;
+      return (index + 1) + ". " + shortText;
+    }
+
+    // WHAT THIS DOES: Shows a plain message inside the 520px chart area (clearing any previous Plotly chart).
+    function showChartMessage(message, isError) {
+      if (typeof Plotly !== "undefined" && Plotly.purge) {
+        Plotly.purge(chartArea);
+      }
+      const cls = isError ? "chart-message error" : "chart-message";
+      chartArea.innerHTML = '<div class="' + cls + '">' + escapeHtml(message) + "</div>";
+      closestPairsSection.style.display = "none";
+    }
+
+    // WHAT THIS DOES: Updates the status message and optional download progress bar above the 3D chart.
+    function showEmbedStatus(message, isWarning, progressPercent) {
+      if (!message) {
+        embedStatusBox.style.display = "none";
+        embedProgressTrack.style.display = "none";
+        return;
+      }
+      embedStatusBox.style.display = "block";
+      embedStatusBox.className = isWarning ? "embed-status-box warning" : "embed-status-box";
+      embedStatusText.textContent = message;
+
+      if (typeof progressPercent === "number") {
+        embedProgressTrack.style.display = "block";
+        embedProgressFill.style.width = Math.max(0, Math.min(100, progressPercent)) + "%";
+      } else {
+        embedProgressTrack.style.display = "none";
+      }
+    }
+
+    // WHAT THIS DOES: Computes cosine similarity between two full-length embedding vectors (from -1 to +1).
+    function cosineSimilarity(vecA, vecB) {
+      const dot = dotProduct(vecA, vecB);
+      const magA = Math.sqrt(dotProduct(vecA, vecA));
+      const magB = Math.sqrt(dotProduct(vecB, vecB));
+      if (magA === 0 || magB === 0) {
+        return 0;
+      }
+      return dot / (magA * magB);
+    }
+
+    // WHAT THIS DOES: Finds the 5 most similar pairs of sentences using their full number lists and draws the "Closest pairs" table.
+    function showClosestPairs(sentences, fullVectors) {
+      const allPairs = [];
+      for (let i = 0; i < sentences.length; i++) {
+        for (let j = i + 1; j < sentences.length; j++) {
+          const score = cosineSimilarity(fullVectors[i], fullVectors[j]);
+          allPairs.push({
+            sentenceA: sentences[i],
+            sentenceB: sentences[j],
+            score: score
+          });
+        }
+      }
+
+      allPairs.sort(function (a, b) {
+        return b.score - a.score;
+      });
+
+      const topPairs = allPairs.slice(0, 5);
+      let tableHtml = '<table class="pairs-table">';
+      tableHtml += "<thead><tr><th>Rank</th><th>Sentence 1</th><th>Sentence 2</th><th>Cosine similarity</th></tr></thead>";
+      tableHtml += "<tbody>";
+
+      for (let i = 0; i < topPairs.length; i++) {
+        const pair = topPairs[i];
+        tableHtml += "<tr>";
+        tableHtml += "<td>" + (i + 1) + "</td>";
+        tableHtml += "<td>" + escapeHtml(pair.sentenceA) + "</td>";
+        tableHtml += "<td>" + escapeHtml(pair.sentenceB) + "</td>";
+        tableHtml += '<td class="score-cell">' + pair.score.toFixed(3) + "</td>";
+        tableHtml += "</tr>";
+      }
+
+      tableHtml += "</tbody></table>";
+      closestPairsContainer.innerHTML = tableHtml;
+      closestPairsSection.style.display = "block";
+    }
+
+    // WHAT THIS DOES: Loads transformers.js from jsDelivr CDN and builds meaning-based vectors with Xenova/all-MiniLM-L6-v2.
+    async function makeMeaningVectors(sentences) {
+      if (!meaningExtractor) {
+        showEmbedStatus("Loading transformers.js and Xenova/all-MiniLM-L6-v2...", false, 0);
+        const transformers = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers");
+        const pipeline = transformers.pipeline;
+
+        meaningExtractor = await pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2", {
+          progress_callback: function (info) {
+            const fileName = info.file ? info.file.split("/").pop() : "model";
+            if (info.status === "progress" && typeof info.progress === "number") {
+              const pct = Math.round(info.progress);
+              showEmbedStatus("Downloading " + fileName + ": " + pct + "%", false, pct);
+            } else if (info.status === "initiate" || info.status === "download") {
+              showEmbedStatus("Downloading " + fileName + "...", false, 5);
+            } else if (info.status === "done") {
+              showEmbedStatus("Loaded " + fileName + "...", false, 100);
+            } else if (info.status === "ready") {
+              showEmbedStatus("Model ready! Computing meaning embeddings...", false, 100);
+            }
+          }
+        });
+      } else {
+        showEmbedStatus("Computing meaning embeddings using loaded model...", false);
+      }
+
+      const output = await meaningExtractor(sentences, {
+        pooling: "mean",
+        normalize: true
+      });
+
+      return output.tolist();
+    }
+
+    // WHAT THIS DOES: Plots each sentence as a labeled dot in a 3D Plotly chart (highlighting any newly added sentence as a bigger orange dot).
+    function draw3DChart(sentences, points3D, modeTitle, highlightIndex) {
+      if (typeof Plotly === "undefined") {
+        showChartMessage("Could not load Plotly.js from cdn.plot.ly. Please check your internet connection and refresh.", true);
+        return;
+      }
+
+      chartArea.innerHTML = "";
+
+      const xVals = [];
+      const yVals = [];
+      const zVals = [];
+      const shortLabels = [];
+      const dotColors = [
+        "#2563eb", "#059669", "#7c3aed", "#0891b2",
+        "#db2777", "#4f46e5", "#0d9488", "#64748b"
+      ];
+      const colors = [];
+      const sizes = [];
+
+      for (let i = 0; i < sentences.length; i++) {
+        xVals.push(points3D[i].x);
+        yVals.push(points3D[i].y);
+        zVals.push(points3D[i].z);
+        shortLabels.push(makeShortLabel(sentences[i], i));
+
+        if (i === highlightIndex) {
+          colors.push("#f97316");
+          sizes.push(15);
+        } else {
+          colors.push(dotColors[i % dotColors.length]);
+          sizes.push(8);
+        }
+      }
+
+      const trace = {
+        type: "scatter3d",
+        mode: "markers+text",
+        x: xVals,
+        y: yVals,
+        z: zVals,
+        text: shortLabels,
+        textposition: "top center",
+        textfont: { size: 11, color: "#1e293b" },
+        customdata: sentences,
+        hovertemplate: "<b>%{customdata}</b><br>x: %{x:.3f}<br>y: %{y:.3f}<br>z: %{z:.3f}<extra></extra>",
+        marker: {
+          size: sizes,
+          color: colors,
+          opacity: 0.92,
+          line: { color: "#ffffff", width: 1 }
+        }
+      };
+
+      const layout = {
+        height: 518,
+        margin: { l: 0, r: 0, t: 34, b: 0 },
+        title: {
+          text: modeTitle + " 3D Embeddings (drag to rotate, hover for full sentence)",
+          font: { size: 14, color: "#1e293b" }
+        },
+        scene: {
+          xaxis: { title: "X" },
+          yaxis: { title: "Y" },
+          zaxis: { title: "Z" }
+        }
+      };
+
+      Plotly.newPlot(chartArea, [trace], layout, { responsive: true });
+    }
+
+    // WHAT THIS DOES: Reads the sentence list, computes embeddings (with Meaning-mode download or fallback), plots 3D dots, and updates Closest pairs.
+    async function embedAndPlotAll(highlightIndex) {
+      const selectedMode = document.querySelector('input[name="embedMode"]:checked').value;
+
+      const sentences = embedSentencesBox.value
+        .split(/\r?\n/)
+        .map(function (line) { return line.trim(); })
+        .filter(function (line) { return line.length > 0; });
+
+      if (sentences.length < 4) {
+        showEmbedStatus("", false);
+        showChartMessage("Please enter at least 4 sentences (one per line) to plot in 3D. Currently found: " + sentences.length + ".", true);
+        return null;
+      }
+
+      embedPlotBtn.disabled = true;
+      tryWordBtn.disabled = true;
+
+      try {
+        let fullVectors;
+        let modeTitle = "Spelling-based";
+
+        if (selectedMode === "meaning") {
+          try {
+            fullVectors = await makeMeaningVectors(sentences);
+            modeTitle = "Meaning-based";
+            showEmbedStatus("Meaning-based embeddings ready (Xenova/all-MiniLM-L6-v2, " + fullVectors[0].length + " numbers per sentence).", false);
+          } catch (err) {
+            // Fall back automatically to spelling-based if loading transformers.js or the model fails
+            const spellingRadio = document.querySelector('input[name="embedMode"][value="spelling"]');
+            if (spellingRadio) {
+              spellingRadio.checked = true;
+            }
+            fullVectors = sentences.map(makeSpellingVector);
+            modeTitle = "Spelling-based";
+            showEmbedStatus("Meaning mode needs the page served over http - using spelling-based instead", true);
+          }
+        } else {
+          showEmbedStatus("", false);
+          fullVectors = sentences.map(makeSpellingVector);
+        }
+
+        const points3D = reduceTo3D(fullVectors);
+        draw3DChart(sentences, points3D, modeTitle, highlightIndex);
+        showClosestPairs(sentences, fullVectors);
+
+        return { sentences: sentences, fullVectors: fullVectors };
+      } finally {
+        embedPlotBtn.disabled = false;
+        tryWordBtn.disabled = false;
+      }
+    }
+
+    // WHAT THIS DOES: Finds and displays the first 8 numbers of the custom sentence's vector and its 3 closest sentences.
+    function showCustomSentenceDetails(targetIndex, sentences, fullVectors) {
+      const vec = fullVectors[targetIndex];
+      const first8 = vec.slice(0, 8).map(function (num) {
+        return num.toFixed(3);
+      });
+
+      tryVectorTitle.textContent = "2. First 8 numbers of its vector (out of " + vec.length + ")";
+      tryVectorPreview.textContent = "[" + first8.join(", ") + "]";
+
+      const neighbors = [];
+      for (let i = 0; i < sentences.length; i++) {
+        if (i === targetIndex) continue;
+        neighbors.push({
+          sentence: sentences[i],
+          score: cosineSimilarity(vec, fullVectors[i])
+        });
+      }
+
+      neighbors.sort(function (a, b) {
+        return b.score - a.score;
+      });
+
+      const top3 = neighbors.slice(0, 3);
+      let listHtml = "";
+      for (let i = 0; i < top3.length; i++) {
+        listHtml += "<li>" + escapeHtml(top3[i].sentence) + ' — <span class="closest-score">' + top3[i].score.toFixed(3) + "</span></li>";
+      }
+      tryClosestList.innerHTML = listHtml;
+    }
+
+    // WHAT THIS DOES: Connects "Embed and plot" and "Tokenize, embed & add to plot" using the shared embedding and plotting pipeline.
+    embedPlotBtn.addEventListener("click", function () {
+      embedAndPlotAll(-1);
+    });
+
+    tryWordBtn.addEventListener("click", async function () {
+      const customText = tryWordInput.value.trim();
+      if (customText === "") {
+        tryWordResults.style.display = "block";
+        tryWordChips.innerHTML = '<div class="empty-note" style="padding:4px;">Please type a word or sentence first.</div>';
+        tryWordUnknownNote.style.display = "none";
+        tryVectorPreview.textContent = "";
+        tryClosestList.innerHTML = "";
+        return;
+      }
+
+      ensureVocabularyReady();
+      lastTriedSentence = customText;
+      tryWordResults.style.display = "block";
+
+      // 1. Show its token chips using our shared tokenizer and chip renderer.
+      const tokenResult = tokenizeSentence(customText, vocabulary);
+      renderTokenChips(tryWordChips, tryWordUnknownNote, tokenResult);
+
+      // 2. Add it to the sentence list (if not already the last line) and redraw the chart with a bigger orange dot.
+      const existingLines = embedSentencesBox.value
+        .split(/\r?\n/)
+        .map(function (line) { return line.trim(); })
+        .filter(function (line) { return line.length > 0; });
+
+      if (existingLines[existingLines.length - 1] !== customText) {
+        existingLines.push(customText);
+        embedSentencesBox.value = existingLines.join("\n");
+      }
+
+      const targetIndex = existingLines.length - 1;
+      const plotData = await embedAndPlotAll(targetIndex);
+      if (!plotData) {
+        tryVectorPreview.textContent = "Add more sentences above so there are at least 4 in total.";
+        tryClosestList.innerHTML = "";
+        return;
+      }
+
+      // 3. Show the first 8 numbers of its vector and list its 3 closest sentences.
+      showCustomSentenceDetails(targetIndex, plotData.sentences, plotData.fullVectors);
+    });
+  </script>
+</body>
+</html>
